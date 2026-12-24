@@ -39,7 +39,7 @@ html,body{height:100%;margin:0;overflow:hidden}html{background:#1d2f72}
   addEventListener('hashchange', () => location.reload());
   const m = /^#([A-Za-z0-9]{22})/.exec(location.hash); if (!m || !crypto.subtle) return;
   const key = crypto.subtle.importKey('raw', Uint8Array.from(atob(m[1] + '=='), c => c.charCodeAt(0)), 'AES-GCM', false, ['decrypt']);
-  const get = (n, again = 3) => fetch(n + '.bin').then(r => { if (!r.ok) throw Error('net'); return r.arrayBuffer(); }).catch(() => { if (!again) throw Error('net'); return new Promise(r => setTimeout(r, 900)).then(() => get(n, again - 1)); });
+  const get = (n, again = 3) => fetch(n + '.bin', { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error('net'); return r.arrayBuffer(); }).catch(() => { if (!again) throw Error('net'); return new Promise(r => setTimeout(r, 900)).then(() => get(n, again - 1)); });
   const open = n => Promise.all([key, get(n)]).then(([k, b]) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b, 0, 12), additionalData: new TextEncoder().encode(n) }, k, new Uint8Array(b, 12)));
   open('book').then(b => {
     const P = JSON.parse(new TextDecoder().decode(b)), names = P.files;
