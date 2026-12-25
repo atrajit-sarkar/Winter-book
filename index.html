@@ -35,7 +35,7 @@ html,body{height:100%;margin:0;overflow:hidden}html{background:#1d2f72}
   };
   if (g) requestAnimationFrame(fall);
 
-  // # のあとの鍵が合えば、中身を読みこむ。鍵がない時も、ちがう時も、雪が降っているだけ
+  // # のあとの鍵が合えば、中身を読みこむ。鍵がない時も、ちがう時も、雪だけが降る
   addEventListener('hashchange', () => location.reload());
   const m = /^#([A-Za-z0-9]{22})/.exec(location.hash); if (!m || !crypto.subtle) return;
   const key = crypto.subtle.importKey('raw', Uint8Array.from(atob(m[1] + '=='), c => c.charCodeAt(0)), 'AES-GCM', false, ['decrypt']);
