@@ -8,6 +8,11 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1d2f72">
 <meta property="og:title" content="冬の絵本">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://atrajit-sarkar.github.io/Winter-book/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24'%3E%3Ccircle r='12' fill='%231d2f72'/%3E%3Cpath d='M0-8V8M-7-4 7 4M-7 4 7-4' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 html,body{height:100%;margin:0;overflow:hidden}html{background:#1d2f72}
@@ -17,10 +22,20 @@ html,body{height:100%;margin:0;overflow:hidden}html{background:#1d2f72}
 #scene img.in{opacity:1}
 @media(min-aspect-ratio:1/1){#scene img{object-position:50% 14%}}
 #retry{position:fixed;left:50%;bottom:12%;width:56px;height:56px;margin-left:-28px;border:0;border-radius:50%;background:rgba(20,34,96,.6);color:#fff;font-size:26px;line-height:56px;padding:0;cursor:pointer}
+#cut,#load{position:fixed;opacity:0;visibility:hidden;transition:opacity .9s,visibility 0s .9s}
+#cut.on,#load.on{opacity:1;visibility:visible;transition:opacity .9s}
+#cut{left:50%;bottom:9%;transform:translateX(-50%);box-sizing:border-box;width:min(26em,calc(100% - 40px));padding:1em 1.3em;border-radius:18px;background:rgba(20,34,96,.82);color:#fff;font:500 16px/1.75 "Hiragino Maru Gothic ProN","Yu Gothic","Noto Sans JP",system-ui,sans-serif;text-align:center}
+#cut p{margin:0}#cut span{display:inline-block}#cut p+p{margin-top:.5em;font-size:14px;line-height:1.55}
+#load{left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;fill:#f7b3c0}
+#load svg{display:block;animation:spin 5s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#cut,#load,#cut.on,#load.on,#scene img{transition:none}#load svg{animation:none}}
 </style>
 </head>
 <body>
 <div id="scene" aria-hidden="true"><img src="tree.webp" alt="" onload="this.className='in'"><canvas id="snow"></canvas></div>
+<div id="cut" role="status"></div>
+<div id="load" role="status"></div>
 <script>
 (() => {
   // 静かに降る雪
@@ -37,18 +52,24 @@ html,body{height:100%;margin:0;overflow:hidden}html{background:#1d2f72}
 
   // # のあとの鍵が合えば、中身を読みこむ。鍵がない時も、ちがう時も、雪だけが降る
   addEventListener('hashchange', () => location.reload());
-  const m = /^#([A-Za-z0-9]{22})/.exec(location.hash); if (!m || !crypto.subtle) return;
+  // リンクが途中で切れている時は、二秒ほどしてから静かに知らせる
+  const $ = id => document.getElementById(id), born = Date.now();
+  const cutOff = () => setTimeout(() => { $('cut').innerHTML = '<p><span>リンクが途中で</span><span>切れているようです。</span><br><span>届いたリンクを、最後まで</span><span>そのまま開いてください。</span></p><p lang="en">This link looks incomplete. Please open the whole link you received.</p>'; $('cut').className = 'on'; }, Math.max(0, 2000 - (Date.now() - born)));
+  const m = /^#([A-Za-z0-9]{22})/.exec(location.hash); if (!m) return cutOff(); if (!crypto.subtle) return;
+  // 四秒たっても本が届かない時は、花をまわして待ってもらう。本が届いたあとは、本の中の同じ花が引きつぐ
+  const slow = setTimeout(() => { $('load').setAttribute('aria-label', '読みこみ中'); $('load').innerHTML = '<svg viewBox="-12 -12 24 24" aria-hidden="true"><path id="petal" d="M0 0C-4-2-7-6-5-10Q-3-12-1-11L0-10 1-11Q3-12 5-10C7-6 4-2 0 0Z"/>' + [72, 144, 216, 288].map(a => '<use href="#petal" transform="rotate(' + a + ')"/>').join('') + '</svg>'; $('load').className = 'on'; }, 4000), stop = () => { clearTimeout(slow); $('load').remove(); };
   const key = crypto.subtle.importKey('raw', Uint8Array.from(atob(m[1] + '=='), c => c.charCodeAt(0)), 'AES-GCM', false, ['decrypt']);
   const get = (n, again = 3) => fetch(n + '.bin', { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error('net'); return r.arrayBuffer(); }).catch(() => { if (!again) throw Error('net'); return new Promise(r => setTimeout(r, 900)).then(() => get(n, again - 1)); });
   const open = n => Promise.all([key, get(n)]).then(([k, b]) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b, 0, 12), additionalData: new TextEncoder().encode(n) }, k, new Uint8Array(b, 12)));
   open('book').then(b => {
-    const P = JSON.parse(new TextDecoder().decode(b)), names = P.files;
+    const P = JSON.parse(new TextDecoder().decode(b)), names = P.files; stop(); $('cut').remove();
     window.BOOK_SRC = n => names[n] ? open(names[n]).then(x => URL.createObjectURL(new Blob([x], { type: 'image/webp' }))) : Promise.resolve(n + '.webp');
     const css = document.createElement('style'); css.textContent = P.css; document.head.appendChild(css);
     document.body.insertAdjacentHTML('beforeend', P.html);
     const js = document.createElement('script'); js.id = 'book'; js.textContent = P.js; document.body.appendChild(js);
   }).catch(e => {
-    if (e.message !== 'net') return; // 鍵がちがう
+    stop(); if (e.name === 'OperationError') return cutOff(); if (e.message !== 'net') return; // 鍵がちがう時も知らせる
+    addEventListener('online', () => location.reload()); // 電波がもどったら、自分で読みなおす
     const b = document.createElement('button'); b.id = 'retry'; b.type = 'button'; b.textContent = '↻'; b.setAttribute('aria-label', 'もう一度読みこむ'); b.onclick = () => location.reload(); document.body.appendChild(b);
   });
 })();
